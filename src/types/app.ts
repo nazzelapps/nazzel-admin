@@ -1,99 +1,113 @@
-export type AppPlatform = 'android' | 'windows' | 'ios';
-export type PlatformFilter = 'all' | AppPlatform;
+export type AppCategory =
+  | 'محاسبة'
+  | 'تعليم'
+  | 'إسلامي'
+  | 'أدوات'
+  | 'أخرى';
 
-export const PLATFORM_OPTIONS: readonly { value: AppPlatform; labelAr: string }[] = [
-  { value: 'android', labelAr: 'أندرويد' },
-  { value: 'windows', labelAr: 'ويندوز' },
-  { value: 'ios', labelAr: 'آيفون' },
+export type CategoryFilter = 'الكل' | AppCategory;
+
+export type AppPlatform = 'windows' | 'android' | 'ios';
+export type PlatformFilter = 'all' | 'windows' | 'android';
+
+export const APP_CATEGORIES: readonly CategoryFilter[] = [
+  'الكل',
+  'محاسبة',
+  'تعليم',
+  'إسلامي',
+  'أدوات',
+  'أخرى',
 ] as const;
 
-export interface NazzelApp {
+export interface AppEntry {
   id: string;
   nameAr: string;
   nameEn: string;
   taglineAr: string;
   descriptionAr: string;
-  category: string;
-  platform: AppPlatform;
   features: string[];
   version: string;
   sizeMb: number;
+  updatedAt: string;
   iconUrl: string;
   downloadUrl: string;
   isPublished: boolean;
+  developerName: string;
+  category: AppCategory;
+  rating: number;
+  downloadsCount: number;
+  platforms: AppPlatform[];
   isFeatured?: boolean;
   featuredOrder?: number;
-  createdAt?: unknown;
-  updatedAt?: unknown;
 }
 
-export interface NazzelAppPayload {
+export interface DownloadHistoryItem {
+  appId: string;
+  appName: string;
+  downloadedAt: string;
+}
+
+export interface UserProfile {
+  email: string;
+  displayName: string;
+  isDeveloper: boolean;
+  createdAt: Date | null;
+  downloadsCount: number;
+  uniqueAppsCount: number;
+  downloadedAppIds: string[];
+  downloadHistory: DownloadHistoryItem[];
+}
+
+export interface SupportMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderRole?: 'user' | 'admin';
+  text: string;
+  createdAt: Date | null;
+}
+
+export interface DeveloperAppInput {
   nameAr: string;
   nameEn: string;
   taglineAr: string;
   descriptionAr: string;
-  category: string;
-  platform: AppPlatform;
-  features: string[];
-  version: string;
-  sizeMb: number;
-  iconUrl: string;
-  downloadUrl: string;
-  isPublished: boolean;
-}
-
-export interface AppFormValues {
-  nameAr: string;
-  nameEn: string;
-  taglineAr: string;
-  descriptionAr: string;
-  category: string;
-  platform: AppPlatform | '';
-  features: string[];
+  category: AppCategory;
   version: string;
   sizeMb: string;
+  developerName: string;
+  platforms: AppPlatform[];
   iconUrl: string;
   downloadUrl: string;
-  isPublished: boolean;
+  featuresText: string;
 }
 
-export type AppFormField = keyof AppFormValues;
-export type AppFormErrors = Partial<Record<AppFormField, string>>;
+export interface AppReview {
+  id: string;
+  appId: string;
+  userId: string;
+  userName: string;
+  userPhotoUrl?: string;
+  rating: number;
+  text: string;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+}
 
-export type PublishFilter = 'all' | 'published' | 'hidden';
+export interface AppRatingSummary {
+  appId: string;
+  average: number;
+  count: number;
+}
 
-export type AuthGateStatus =
-  | 'loading'
-  | 'unauthenticated'
-  | 'checking_admin'
-  | 'unauthorized'
-  | 'authorized'
-  | 'error';
+export type RatingSummaryMap = Record<string, AppRatingSummary>;
 
-export const DEFAULT_CATEGORIES = [
-  'أدوات',
-  'إنتاجية',
-  'تعليم',
-  'مال وأعمال',
-  'صحة ولياقة',
-  'وسائط وتصميم',
-  'تواصل',
-  'تطوير وبرمجة',
-  'ألعاب',
-  'أخرى',
-] as const;
-
-export const EMPTY_APP_FORM: AppFormValues = {
-  nameAr: '',
-  nameEn: '',
-  taglineAr: '',
-  descriptionAr: '',
-  category: DEFAULT_CATEGORIES[0],
-  platform: '',
-  features: [],
-  version: '1.0.0',
-  sizeMb: '',
-  iconUrl: '',
-  downloadUrl: '',
-  isPublished: false,
-};
+export type RouteState =
+  | { view: 'landing' }
+  | { view: 'apps' }
+  | { view: 'about' }
+  | { view: 'contact' }
+  | { view: 'login' }
+  | { view: 'account' }
+  | { view: 'add-app' }
+  | { view: 'app'; appId: string };
