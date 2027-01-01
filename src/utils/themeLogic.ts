@@ -1,5 +1,10 @@
 export type SeasonalTheme = 'default' | 'ramadan' | 'eid_fitr' | 'eid_adha' | 'newyear';
 
+export interface SeasonalThemeSettings {
+  season: SeasonalTheme;
+  seasonYear: number | null;
+}
+
 export interface SeasonOption {
   value: SeasonalTheme;
   labelAr: string;
@@ -7,10 +12,13 @@ export interface SeasonOption {
   swatchHex: string;
 }
 
+export const SEASON_YEAR_MIN = 2000;
+export const SEASON_YEAR_MAX = 2100;
+
 export const SEASON_OPTIONS: readonly SeasonOption[] = [
   {
     value: 'default',
-    labelAr: 'افتراضي',
+    labelAr: 'عادي',
     descriptionAr: 'المظهر الأساسي لمنصة نزّل بدون أي تأثيرات موسمية.',
     swatchHex: '#0E7C66',
   },
@@ -52,6 +60,30 @@ export function isValidSeasonalTheme(value: unknown): value is SeasonalTheme {
 
 export function normalizeSeasonalTheme(value: unknown): SeasonalTheme {
   return isValidSeasonalTheme(value) ? value : 'default';
+}
+
+export function isValidSeasonYear(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= SEASON_YEAR_MIN &&
+    value <= SEASON_YEAR_MAX
+  );
+}
+
+export function normalizeSeasonYear(value: unknown): number | null {
+  return isValidSeasonYear(value) ? value : null;
+}
+
+export function getCurrentSeasonYear(): number {
+  return new Date().getFullYear();
+}
+
+export function parseSeasonYearInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d{4}$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return isValidSeasonYear(parsed) ? parsed : null;
 }
 
 export function getSeasonOption(season: SeasonalTheme): SeasonOption {
