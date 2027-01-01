@@ -65,6 +65,7 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
   const [supportLoading, setSupportLoading] = useState(true);
   const [supportError, setSupportError] = useState('');
   const [currentSeason, setCurrentSeason] = useState<SeasonalTheme>('default');
+  const [currentSeasonYear, setCurrentSeasonYear] = useState<number | null>(null);
   const [themeLoading, setThemeLoading] = useState(true);
   const [themeError, setThemeError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,8 +112,9 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
     setThemeLoading(true);
     setThemeError('');
     const unsubscribe = subscribeToSeasonalTheme(
-      (season) => {
-        setCurrentSeason(season);
+      (settings) => {
+        setCurrentSeason(settings.season);
+        setCurrentSeasonYear(settings.seasonYear);
         setThemeLoading(false);
         setThemeError('');
       },
@@ -136,23 +138,6 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
       (message) => {
         setSupportError(message);
         setSupportLoading(false);
-      },
-    );
-    return unsubscribe;
-  }, []);
-
-  useEffect(() => {
-    setThemeLoading(true);
-    setThemeError('');
-    const unsubscribe = subscribeToSeasonalTheme(
-      (season) => {
-        setCurrentSeason(season);
-        setThemeLoading(false);
-        setThemeError('');
-      },
-      (message) => {
-        setThemeError(message);
-        setThemeLoading(false);
       },
     );
     return unsubscribe;
@@ -379,6 +364,7 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
 
             <SeasonalThemeSection
               currentSeason={currentSeason}
+              currentSeasonYear={currentSeasonYear}
               loading={themeLoading}
               loadError={themeError}
               onNotify={showToast}
