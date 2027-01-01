@@ -4,15 +4,18 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
 import type { NazzelApp, NazzelAppPayload } from '../types/app';
-import { normalizePlatform } from '../utils/appLogic';
+import { BUILT_IN_APP_SEEDS } from '../data/builtInApps';
+import { normalizeAppNameKey, normalizePlatform } from '../utils/appLogic';
 import {
   buildFirestoreErrorInfo,
   db,
@@ -97,6 +100,8 @@ export async function createApp(payload: NazzelAppPayload): Promise<string> {
   try {
     const docRef = await addDoc(collection(db, APPS_COLLECTION), {
       ...payload,
+      // الموقع بيقرا المنصات من platforms؛ بنخليها متزامنة مع platform.
+      platforms: [payload.platform],
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -111,6 +116,7 @@ export async function updateApp(id: string, payload: NazzelAppPayload): Promise<
   try {
     await updateDoc(doc(db, APPS_COLLECTION, id), {
       ...payload,
+      platforms: [payload.platform],
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -153,5 +159,66 @@ export async function deleteApp(id: string): Promise<void> {
     await deleteDoc(doc(db, APPS_COLLECTION, id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export interface ImportBuiltInAppsResult {
+  /** أسماء التطبيقات اللي اتضافت في Firestore. */
+  added: string[];
+  /** أسماء التطبيقات اللي اتخطّت لأنها موجودة بالفعل. */
+  skipped: string[];
+}
+
+/**
+ * استيراد التطبيقين الجاهزين (اللي موقع نزّل بيعرضهم من الكود) كمستندات في apps.
+ * آمن للتكرار: بيتخطى أي تطبيق موجود بنفس المعرّف أو بنفس الاسم العربي/الإنجليزي،
+ * فلو المستندين موجودين مش هيضيف نسخ تانية.
+ */
+export async function importBuiltInApps(): Promise<ImportBuiltInAppsResult> {
+  const added: string[] = [];
+  const skipped: string[] = [];
+
+  try {
+    const snapshot = await getDocs(
+      query(collection(db, APPS_COLLECTION), limit(APPS_QUERY_LIMIT)),
+    );
+
+    const takenIds = new Set<string>();
+    const takenNames = new Set<string>();
+
+    for (const docSnap of snapshot.docs) {
+      takenIds.add(docSnap.id);
+      const data = docSnap.data() as Record<string, unknown>;
+      for (const rawName of [data.nameAr, data.nameEn]) {
+        if (typeof rawName !== 'string') continue;
+        const key = normalizeAppNameKey(rawName);
+        if (key) takenNames.add(key);
+      }
+    }
+
+    for (const seed of BUILT_IN_APP_SEEDS) {
+      const nameKeys = [seed.payload.nameAr, seed.payload.nameEn]
+        .map((name) => normalizeAppNameKey(name))
+        .filter((key) => key.length > 0);
+
+      if (takenIds.has(seed.id) || nameKeys.some((key) => takenNames.has(key))) {
+        skipped.push(seed.payload.nameAr);
+        continue;
+      }
+
+      await setDoc(doc(db, APPS_COLLECTION, seed.id), {
+        ...seed.payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      takenIds.add(seed.id);
+      nameKeys.forEach((key) => takenNames.add(key));
+      added.push(seed.payload.nameAr);
+    }
+
+    return { added, skipped };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, APPS_COLLECTION);
   }
 }

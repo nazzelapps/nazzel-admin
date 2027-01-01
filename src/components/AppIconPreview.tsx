@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Package } from 'lucide-react';
-import { isValidHttpUrl } from '../utils/appLogic';
+import { isRenderableImageSource } from '../utils/appLogic';
 
 interface AppIconPreviewProps {
   src: string;
@@ -24,7 +24,7 @@ export function AppIconPreview({ src, alt, size = 'md' }: AppIconPreviewProps) {
 
   const iconSize = size === 'sm' ? 16 : size === 'lg' ? 22 : 18;
   const trimmed = src.trim();
-  const canRenderImage = Boolean(trimmed) && isValidHttpUrl(trimmed) && !failed;
+  const canRenderImage = Boolean(trimmed) && isRenderableImageSource(trimmed) && !failed;
 
   if (canRenderImage) {
     return (

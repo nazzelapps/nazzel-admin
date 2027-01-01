@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Clock,
   Eye,
   EyeOff,
   Loader2,
@@ -7,6 +8,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -20,6 +22,7 @@ import {
 import {
   createApp,
   deleteApp,
+  importBuiltInApps,
   subscribeToApps,
   toggleAppPublish,
   updateApp,
@@ -30,6 +33,7 @@ import {
   formatSizeMb,
   getCategoryOptions,
   getPlatformLabel,
+  isComingSoonApp,
 } from '../utils/appLogic';
 import { subscribeToSupportChats } from '../lib/supportService';
 import { subscribeToReviews } from '../lib/reviewsService';
@@ -59,6 +63,16 @@ interface ToastMessage {
   tone: 'success' | 'error';
 }
 
+/** شارة «قريباً» للتطبيقات اللي لسه مفيش رابط تحميل ليها. */
+function ComingSoonBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-full bg-[#fdf5e3] text-[#8a6100] border border-[#ecd9a8] whitespace-nowrap shrink-0">
+      <Clock size={11} aria-hidden="true" />
+      <span>قريباً</span>
+    </span>
+  );
+}
+
 export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardProps) {
   const [activeTab, setActiveTab] = useState<'apps' | 'promotion' | 'support' | 'theme' | 'reviews'>('apps');
   const [apps, setApps] = useState<NazzelApp[]>([]);
@@ -86,6 +100,7 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
 
   const [deleteTarget, setDeleteTarget] = useState<NazzelApp | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -234,6 +249,35 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
     }
   }
 
+  async function handleImportBuiltInApps() {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const result = await importBuiltInApps();
+      const addedCount = result.added.length;
+      const skippedCount = result.skipped.length;
+
+      if (addedCount === 0) {
+        showToast(
+          skippedCount > 0
+            ? `التطبيقات الجاهزة موجودة بالفعل — تم تخطّي ${skippedCount} ولم يُضف جديد.`
+            : 'لم يُضف أي تطبيق.',
+        );
+      } else if (skippedCount === 0) {
+        showToast(`تم استيراد ${addedCount} تطبيق.`);
+      } else {
+        showToast(`تم استيراد ${addedCount} تطبيق، وتخطّي ${skippedCount} موجود بالفعل.`);
+      }
+    } catch {
+      showToast(
+        'تعذّر استيراد التطبيقات. تأكد من صلاحيات الكتابة على كولكشن apps في Firestore.',
+        'error',
+      );
+    } finally {
+      setImporting(false);
+    }
+  }
+
   async function handleConfirmDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -363,14 +407,30 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
           </div>
 
           {activeTab === 'apps' && (
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="h-10 sm:h-11 px-4 sm:px-5 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[var(--color-brand)] hover:bg-[var(--color-brand-hover)] active:bg-[var(--color-brand-active)] rounded-md transition-colors whitespace-nowrap shrink-0 self-start lg:self-auto"
-            >
-              <Plus size={17} aria-hidden="true" />
-              <span>إضافة تطبيق</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+              <button
+                type="button"
+                onClick={handleImportBuiltInApps}
+                disabled={importing}
+                title="إضافة التطبيقين الجاهزين (دكتور كاشير ونبتة) لكولكشن apps — يتخطّى الموجود"
+                className="h-10 sm:h-11 px-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-[var(--color-ink)] bg-[var(--color-surface)] border border-[var(--color-line-strong)] hover:bg-[var(--color-surface-subtle)] rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {importing ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles size={16} aria-hidden="true" />
+                )}
+                <span>{importing ? 'جارٍ الاستيراد...' : 'استيراد التطبيقين الجاهزين'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="h-10 sm:h-11 px-4 sm:px-5 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[var(--color-brand)] hover:bg-[var(--color-brand-hover)] active:bg-[var(--color-brand-active)] rounded-md transition-colors whitespace-nowrap shrink-0"
+              >
+                <Plus size={17} aria-hidden="true" />
+                <span>إضافة تطبيق</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -746,8 +806,11 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
                                 size="md"
                               />
                               <div className="min-w-0">
-                                <div className="text-sm font-semibold text-[var(--color-ink)] truncate">
-                                  {displayName}
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="text-sm font-semibold text-[var(--color-ink)] truncate">
+                                    {displayName}
+                                  </span>
+                                  {isComingSoonApp(app) && <ComingSoonBadge />}
                                 </div>
                                 <div className="flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)] mt-0.5 truncate">
                                   {app.nameEn && (
@@ -860,9 +923,12 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <h3 className="text-sm font-semibold text-[var(--color-ink)] truncate">
-                              {displayName}
-                            </h3>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <h3 className="text-sm font-semibold text-[var(--color-ink)] truncate">
+                                {displayName}
+                              </h3>
+                              {isComingSoonApp(app) && <ComingSoonBadge />}
+                            </div>
                             <span
                               className={`inline-flex items-center gap-1 text-xs font-medium shrink-0 ${
                                 app.isPublished

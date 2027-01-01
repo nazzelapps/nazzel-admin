@@ -10,9 +10,13 @@ import {
   getCategoryOptions,
   getPlatformLabel,
   hasFeaturedChanges,
+  isComingSoonApp,
+  isDataImageUrl,
+  isRenderableImageSource,
   isValidHttpUrl,
   isValidPlatform,
   mapAuthErrorToArabic,
+  normalizeAppNameKey,
   normalizePlatform,
   parseFeaturedOrder,
   removeFeatureItem,
@@ -68,6 +72,43 @@ test('validateAppForm returns no errors for valid payload and catches missing/in
 
   const emptyIconOk = validateAppForm({ ...validValues, iconUrl: '' });
   assert.equal(emptyIconOk.iconUrl, undefined);
+
+  const dataIconOk = validateAppForm({
+    ...validValues,
+    iconUrl: 'data:image/png;base64,iVBORw0KGgo=',
+  });
+  assert.equal(dataIconOk.iconUrl, undefined);
+});
+
+test('downloadUrl is optional: empty means the app is coming soon', () => {
+  const emptyDownload = validateAppForm({ ...validValues, downloadUrl: '' });
+  assert.equal(emptyDownload.downloadUrl, undefined);
+
+  const blankDownload = validateAppForm({ ...validValues, downloadUrl: '   ' });
+  assert.equal(blankDownload.downloadUrl, undefined);
+
+  assert.equal(isComingSoonApp({ downloadUrl: '' }), true);
+  assert.equal(isComingSoonApp({ downloadUrl: '   ' }), true);
+  assert.equal(isComingSoonApp({ downloadUrl: '#' }), true);
+  assert.equal(isComingSoonApp({ downloadUrl: 'https://example.com/app.apk' }), false);
+});
+
+test('icon source helpers accept data URIs and http links only', () => {
+  assert.equal(isDataImageUrl('data:image/png;base64,iVBORw0KGgo='), true);
+  assert.equal(isDataImageUrl('data:image/jpeg;base64,/9j/4AAQ'), true);
+  assert.equal(isDataImageUrl('data:text/html;base64,PHNjcmlwdD4='), false);
+  assert.equal(isDataImageUrl('https://example.com/icon.png'), false);
+  assert.equal(isRenderableImageSource('data:image/png;base64,iVBORw0KGgo='), true);
+  assert.equal(isRenderableImageSource('https://example.com/icon.png'), true);
+  assert.equal(isRenderableImageSource('ftp://example.com/icon.png'), false);
+  assert.equal(isRenderableImageSource(''), false);
+});
+
+test('normalizeAppNameKey strips diacritics, collapses spaces, and lowercases', () => {
+  assert.equal(normalizeAppNameKey('  دكتور   كاشير '), normalizeAppNameKey('دكتور كاشير'));
+  assert.equal(normalizeAppNameKey('Doctor Cashier'), 'doctor cashier');
+  assert.equal(normalizeAppNameKey('نَبْتَة'), normalizeAppNameKey('نبتة'));
+  assert.equal(normalizeAppNameKey('   '), '');
 });
 
 test('buildAppPayload trims fields, rounds sizeMb, and drops empty features', () => {

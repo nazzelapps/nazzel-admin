@@ -407,7 +407,7 @@ export function AppFormModal({
                   </label>
                   <input
                     id="field-iconUrl"
-                    type="url"
+                    type="text"
                     dir="ltr"
                     value={values.iconUrl}
                     onChange={(e) => setField('iconUrl', e.target.value)}
@@ -423,11 +423,11 @@ export function AppFormModal({
 
               <div>
                 <label htmlFor="field-downloadUrl" className="block text-sm font-medium text-[var(--color-ink)] mb-1.5">
-                  رابط التحميل <span className="text-[var(--color-danger)]">*</span>
+                  رابط التحميل <span className="text-xs font-normal text-[var(--color-ink-muted)]">(اختياري)</span>
                 </label>
                 <input
                   id="field-downloadUrl"
-                  type="url"
+                  type="text"
                   dir="ltr"
                   value={values.downloadUrl}
                   onChange={(e) => setField('downloadUrl', e.target.value)}
@@ -435,8 +435,12 @@ export function AppFormModal({
                   disabled={saving}
                   className={`${inputBaseClass} font-mono text-left text-xs`}
                 />
-                {errors.downloadUrl && (
+                {errors.downloadUrl ? (
                   <p className="mt-1 text-xs text-[var(--color-danger)]">{errors.downloadUrl}</p>
+                ) : (
+                  <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+                    سيبه فاضي لو التطبيق لسه «قريباً» (مفيش ملف تحميل بعد).
+                  </p>
                 )}
               </div>
             </div>

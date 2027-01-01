@@ -37,6 +37,40 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
+/** أقصى طول لأيقونة مضمّنة (data URI) — نفس الحد اللي بيقبله الموقع. */
+export const MAX_ICON_DATA_URL_LENGTH = 400000;
+
+const DATA_IMAGE_PREFIX_REGEX = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/;
+
+/** أيقونة مضمّنة جوّا المستند (data:image/...;base64) بدل رابط خارجي. */
+export function isDataImageUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_ICON_DATA_URL_LENGTH) return false;
+  return DATA_IMAGE_PREFIX_REGEX.test(trimmed.slice(0, 60).toLowerCase());
+}
+
+/** مصدر صورة صالح للمعاينة والعرض: رابط http(s) أو أيقونة مضمّنة. */
+export function isRenderableImageSource(value: string): boolean {
+  return isValidHttpUrl(value) || isDataImageUrl(value);
+}
+
+/** التطبيق «قريباً» لما مفيش رابط تحميل http(s) صالح. */
+export function isComingSoonApp(app: Pick<NazzelApp, 'downloadUrl'>): boolean {
+  const url = typeof app.downloadUrl === 'string' ? app.downloadUrl.trim() : '';
+  return !isValidHttpUrl(url);
+}
+
+const ARABIC_DIACRITICS_REGEX = /[\u064B-\u065F\u0670\u0640]/g;
+
+/** مفتاح الاسم للمقارنة والدمج: من غير تشكيل، مسافات مضغوطة، حروف صغيرة. */
+export function normalizeAppNameKey(value: string): string {
+  return value
+    .replace(ARABIC_DIACRITICS_REGEX, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
 export function normalizeFeatures(features: string[]): string[] {
   return features.map((item) => item.trim()).filter((item) => item.length > 0);
 }
@@ -104,14 +138,14 @@ export function validateAppForm(values: AppFormValues): AppFormErrors {
     errors.sizeMb = 'الحجم يبدو غير صحيح.';
   }
 
-  if (values.iconUrl.trim() && !isValidHttpUrl(values.iconUrl)) {
-    errors.iconUrl = 'أدخل رابط أيقونة صحيح يبدأ بـ https:// أو http://.';
+  if (values.iconUrl.trim() && !isRenderableImageSource(values.iconUrl)) {
+    errors.iconUrl = 'أدخل رابط أيقونة صحيح يبدأ بـ https:// أو http://، أو أيقونة مضمّنة تبدأ بـ data:image/.';
   }
 
-  if (!values.downloadUrl.trim()) {
-    errors.downloadUrl = 'أدخل رابط التحميل.';
-  } else if (!isValidHttpUrl(values.downloadUrl)) {
-    errors.downloadUrl = 'أدخل رابط تحميل صحيح يبدأ بـ https:// أو http://.';
+  const downloadUrl = values.downloadUrl.trim();
+  if (downloadUrl && !isValidHttpUrl(downloadUrl)) {
+    errors.downloadUrl =
+      'أدخل رابط تحميل صحيح يبدأ بـ https:// أو http://، أو اترك الحقل فاضي لو التطبيق لسه «قريباً».';
   }
 
   const cleanFeatures = normalizeFeatures(values.features);
