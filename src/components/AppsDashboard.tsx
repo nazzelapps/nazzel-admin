@@ -32,8 +32,10 @@ import {
   getPlatformLabel,
 } from '../utils/appLogic';
 import { subscribeToSupportChats } from '../lib/supportService';
+import { subscribeToReviews } from '../lib/reviewsService';
 import { subscribeToSeasonalTheme } from '../lib/themeService';
 import type { SupportChat } from '../types/support';
+import type { Review } from '../types/review';
 import type { SeasonalTheme } from '../utils/themeLogic';
 import { countTotalUnreadMessages } from '../utils/supportLogic';
 import { AppFormModal } from './AppFormModal';
@@ -41,6 +43,7 @@ import { AppIconPreview } from './AppIconPreview';
 import { BrandMark } from './BrandMark';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
 import { FeaturedAppsSection } from './FeaturedAppsSection';
+import { ReviewsSection } from './ReviewsSection';
 import { SeasonalThemeSection } from './SeasonalThemeSection';
 import { SupportChatsSection } from './SupportChatsSection';
 
@@ -57,13 +60,16 @@ interface ToastMessage {
 }
 
 export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'apps' | 'promotion' | 'support' | 'theme'>('apps');
+  const [activeTab, setActiveTab] = useState<'apps' | 'promotion' | 'support' | 'theme' | 'reviews'>('apps');
   const [apps, setApps] = useState<NazzelApp[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [supportChats, setSupportChats] = useState<SupportChat[]>([]);
   const [supportLoading, setSupportLoading] = useState(true);
   const [supportError, setSupportError] = useState('');
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState('');
   const [currentSeason, setCurrentSeason] = useState<SeasonalTheme>('default');
   const [currentSeasonYear, setCurrentSeasonYear] = useState<number | null>(null);
   const [themeLoading, setThemeLoading] = useState(true);
@@ -138,6 +144,23 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
       (message) => {
         setSupportError(message);
         setSupportLoading(false);
+      },
+    );
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    setReviewsLoading(true);
+    setReviewsError('');
+    const unsubscribe = subscribeToReviews(
+      (items) => {
+        setReviews(items);
+        setReviewsLoading(false);
+        setReviewsError('');
+      },
+      (message) => {
+        setReviewsError(message);
+        setReviewsLoading(false);
       },
     );
     return unsubscribe;
@@ -324,6 +347,19 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
             >
               المظهر الموسمي
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'reviews'}
+              onClick={() => setActiveTab('reviews')}
+              className={`h-9 px-3.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === 'reviews'
+                  ? 'bg-[var(--color-brand)] text-white'
+                  : 'text-[var(--color-ink-secondary)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              {!reviewsLoading && reviews.length > 0 ? `التقييمات (${reviews.length})` : 'التقييمات'}
+            </button>
           </div>
 
           {activeTab === 'apps' && (
@@ -367,6 +403,38 @@ export function AppsDashboard({ userUid, userEmail, onSignOut }: AppsDashboardPr
               currentSeasonYear={currentSeasonYear}
               loading={themeLoading}
               loadError={themeError}
+              onNotify={showToast}
+            />
+          </>
+        ) : activeTab === 'reviews' ? (
+          <>
+            {toast && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`flex items-center justify-between gap-3 px-4 py-3 rounded-md text-sm border ${
+                  toast.tone === 'error'
+                    ? 'bg-[var(--color-danger-soft)] border-[#f0cbc6] text-[var(--color-danger)]'
+                    : 'bg-[var(--color-brand-soft)] border-[#bfe0d6] text-[var(--color-brand-active)]'
+                }`}
+              >
+                <span>{toast.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setToast(null)}
+                  aria-label="إغلاق الإشعار"
+                  className="p-0.5 hover:opacity-75 transition-opacity shrink-0"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+
+            <ReviewsSection
+              reviews={reviews}
+              apps={apps}
+              loading={reviewsLoading}
+              loadError={reviewsError}
               onNotify={showToast}
             />
           </>
